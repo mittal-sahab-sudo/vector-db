@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector DB Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:       #6366f1;
+      --primary-dark:  #4f46e5;
+      --primary-light: #eef2ff;
+      --surface:       #ffffff;
+      --bg:            #f8fafc;
+      --border:        #e2e8f0;
+      --text:          #0f172a;
+      --muted:         #64748b;
+      --radius:        12px;
+      --shadow-sm:     0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+      --shadow-md:     0 4px 16px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.04);
+      --shadow-lg:     0 8px 32px rgba(0,0,0,.10), 0 4px 12px rgba(0,0,0,.06);
+      --green:  #16a34a; --green-bg:  #f0fdf4;
+      --amber:  #d97706; --amber-bg:  #fffbeb;
+      --red:    #dc2626; --red-bg:    #fef2f2;
+      --transition: 0.18s ease;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ── Nav ────────────────────────────────────────────────────────── */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 40px; height: 40px;
+      background: var(--primary);
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 20px;
+    }
+    .brand-text h1 { font-size: 17px; font-weight: 700; color: var(--text); }
+    .brand-text p  { font-size: 12px; color: var(--muted); }
+    .corpus-stat {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border-radius: 99px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .corpus-stat .dot {
+      width: 8px; height: 8px;
+      background: var(--primary);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Main layout ─────────────────────────────────────────────────── */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* ── Section card ────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .card-header {
+      padding: 20px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .icon { font-size: 18px; }
+    .card-body { padding: 20px 24px 24px; }
+
+    /* ── Search section ──────────────────────────────────────────────── */
+    .search-row {
+      display: flex;
+      gap: 10px;
+    }
+    .search-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+    .search-input-wrap .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 18px;
+      pointer-events: none;
+    }
+    #search-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 16px 0 44px;
+      font-size: 15px;
+      font-family: inherit;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      background: var(--bg);
+      color: var(--text);
+    }
+    #search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+      background: var(--surface);
+    }
+    #search-input::placeholder { color: var(--muted); }
+
+    .btn {
+      height: 48px;
+      padding: 0 22px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-dark); box-shadow: var(--shadow-md); }
+    .btn-primary:disabled { background: #a5b4fc; cursor: not-allowed; transform: none; }
+    .btn-ghost {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      height: 36px;
+      padding: 0 14px;
+      font-size: 13px;
+    }
+    .btn-ghost:hover { background: var(--border); }
+
+    /* Spinner */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Example chips */
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .chips-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .chip {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+    .chip:hover {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border-color: var(--primary);
+    }
+
+    /* ── Results area ────────────────────────────────────────────────── */
+    #results-area { margin-top: 24px; }
+
+    .results-heading {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+    .results-heading strong { color: var(--text); }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 720px) {
+      .results-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Result card */
+    .result-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: fadeUp 0.3s ease both;
+    }
+    .result-card:nth-child(2) { animation-delay: 0.05s; }
+    .result-card:nth-child(3) { animation-delay: 0.10s; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-rank {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .rank-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 99px;
+    }
+    .rank-1 { background: #fef9c3; color: #854d0e; }
+    .rank-2 { background: #f1f5f9; color: #475569; }
+    .rank-3 { background: #f1f5f9; color: #475569; }
+
+    .score-pct {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* Score bar */
+    .score-bar-wrap {
+      background: #f1f5f9;
+      border-radius: 99px;
+      height: 8px;
+      overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      width: 0;
+      animation: growBar 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    @keyframes growBar {
+      from { width: 0; }
+      to   { width: var(--target-w); }
+    }
+
+    .score-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Category / topic badges */
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .result-text {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.65;
+      flex: 1;
+    }
+
+    /* Empty / loading states */
+    .state-box {
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .state-box .state-icon { font-size: 36px; margin-bottom: 12px; }
+    .state-box p { font-size: 14px; }
+    .state-box .hint { font-size: 12px; margin-top: 6px; }
+
+    /* ── Bottom grid ──────────────────────────────────────────────────── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Add document ─────────────────────────────────────────────────── */
+    #add-text {
+      width: 100%;
+      min-height: 110px;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      resize: vertical;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    #add-text:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+    }
+    #add-text::placeholder { color: var(--muted); }
+
+    .add-meta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .meta-input {
+      width: 100%;
+      min-width: 0;
+      height: 40px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      color: var(--text);
+      background: var(--bg);
+    }
+    .meta-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+      background: var(--surface);
+    }
+    .meta-input::placeholder { color: var(--muted); }
+
+    #add-btn {
+      margin-top: 12px;
+      width: 100%;
+      justify-content: center;
+      height: 42px;
+      font-size: 13px;
+    }
+
+    #add-status {
+      margin-top: 10px;
+      font-size: 13px;
+      border-radius: 8px;
+      padding: 0;
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height 0.3s ease, padding 0.3s ease;
+    }
+    #add-status.visible {
+      padding: 10px 14px;
+      max-height: 60px;
+    }
+    #add-status.success { background: var(--green-bg); color: var(--green); }
+    #add-status.error   { background: var(--red-bg);   color: var(--red); }
+
+    /* ── Corpus ──────────────────────────────────────────────────────── */
+    .corpus-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #corpus-count {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    #corpus-filter {
+      height: 34px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      width: 180px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      background: var(--bg);
+      color: var(--text);
+    }
+    #corpus-filter:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+    }
+    #corpus-filter::placeholder { color: var(--muted); }
+
+    #corpus-grid {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    #corpus-grid::-webkit-scrollbar { width: 6px; }
+    #corpus-grid::-webkit-scrollbar-track { background: transparent; }
+    #corpus-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    .doc-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .doc-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.08);
+      background: var(--surface);
+    }
+    .doc-card .badge { align-self: flex-start; }
+    .doc-card .doc-text {
+      font-size: 12px;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.55;
+    }
+    .doc-card .doc-topic {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    /* ── Toast ───────────────────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      z-index: 200;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+
+<body>
+
+<!-- ── Nav ──────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <div class="brand-icon">&#128269;</div>
+      <div class="brand-text">
+        <h1>Vector DB Explorer</h1>
+        <p>Semantic search &middot; cosine similarity &middot; embeddings</p>
+      </div>
+    </div>
+    <div class="corpus-stat">
+      <div class="dot"></div>
+      <span id="nav-count">...</span> documents
+    </div>
+  </div>
+</nav>
+
+<!-- ── Main ──────────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Search card -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><span class="icon">&#128270;</span> Semantic Search</span>
+    </div>
+    <div class="card-body">
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <span class="search-icon">&#128269;</span>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search by meaning, not just keywords..."
+            autocomplete="off"
+          />
+        </div>
+        <button id="search-btn" class="btn btn-primary" onclick="doSearch()">
+          <span id="search-btn-text">Search</span>
+        </button>
+      </div>
+
+      <div class="chips">
+        <span class="chips-label">Try:</span>
+        <span class="chip" onclick="setQuery('how do computers learn from data?')">computers learning</span>
+        <span class="chip" onclick="setQuery('food from Italy')">Italian food</span>
+        <span class="chip" onclick="setQuery('space and the universe')">space</span>
+        <span class="chip" onclick="setQuery('athletic competition between nations')">Olympics</span>
+        <span class="chip" onclick="setQuery('storing and querying high-dimensional data')">vector DB</span>
+        <span class="chip" onclick="setQuery('living things and genetics')">biology</span>
+      </div>
+
+      <div id="results-area">
+        <div class="state-box">
+          <div class="state-icon">&#129300;</div>
+          <p>Enter a query to find the most semantically similar documents.</p>
+          <p class="hint">Results are ranked by cosine similarity of their embedding vectors.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom grid: Add + Corpus -->
+  <div class="bottom-grid">
+
+    <!-- Add Document card -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><span class="icon">&#10133;</span> Add Document</span>
+      </div>
+      <div class="card-body">
+        <textarea id="add-text" placeholder="Type or paste your document text here..."></textarea>
+        <div class="add-meta-row">
+          <input id="add-category" class="meta-input" type="text" placeholder="Category (e.g. tech)" />
+          <input id="add-topic"    class="meta-input" type="text" placeholder="Topic (e.g. AI/ML)" />
+        </div>
+        <button id="add-btn" class="btn btn-primary" onclick="doAdd()">
+          <span id="add-btn-text">+ Add Document</span>
+        </button>
+        <div id="add-status"></div>
+      </div>
+    </div>
+
+    <!-- Corpus card -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><span class="icon">&#128218;</span> Corpus</span>
+        <div class="corpus-header-row">
+          <span id="corpus-count"></span>
+          <input id="corpus-filter" type="text" placeholder="Filter..." oninput="filterCorpus()" />
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="corpus-grid">
+          <div class="state-box">
+            <div class="state-icon">&#128203;</div>
+            <p>Loading documents...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+  // ── Constants ──────────────────────────────────────────────────────
+  const CATEGORY_STYLES = {
+    tech:    { bg: '#dbeafe', fg: '#1d4ed8' },
+    science: { bg: '#ede9fe', fg: '#7c3aed' },
+    food:    { bg: '#fce7f3', fg: '#be185d' },
+    history: { bg: '#fef3c7', fg: '#b45309' },
+    sports:  { bg: '#dcfce7', fg: '#15803d' },
+    general: { bg: '#f3f4f6', fg: '#6b7280' },
+  };
+
+  function catStyle(cat) {
+    return CATEGORY_STYLES[(cat || '').toLowerCase()] || CATEGORY_STYLES.general;
+  }
+
+  function scoreStyle(s) {
+    if (s >= 0.5) return { bar: '#16a34a', bg: '#f0fdf4', label: 'Strong match',  fg: '#15803d' };
+    if (s >= 0.3) return { bar: '#d97706', bg: '#fffbeb', label: 'Partial match', fg: '#a16207' };
+    return             { bar: '#dc2626', bg: '#fef2f2', label: 'Weak match',    fg: '#b91c1c' };
+  }
+
+  function badgeEl(text, bg, fg) {
+    const el = document.createElement('span');
+    el.className = 'badge';
+    el.textContent = text;
+    el.style.background = bg;
+    el.style.color = fg;
+    return el;
+  }
+
+  // ── State ──────────────────────────────────────────────────────────
+  let allDocs = [];
+
+  // ── Toast ──────────────────────────────────────────────────────────
+  let toastTimer;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  // ── Search ─────────────────────────────────────────────────────────
+  async function doSearch() {
+    const query = document.getElementById('search-input').value.trim();
+    if (!query) {
+      document.getElementById('search-input').focus();
+      return;
+    }
+    setSearchLoading(true);
+    try {
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, top_k: 3 }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Search failed');
+      }
+      const results = await res.json();
+      renderResults(results, query);
+    } catch (e) {
+      showResultsError(e.message);
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
+  function setSearchLoading(on) {
+    const btn = document.getElementById('search-btn');
+    const txt = document.getElementById('search-btn-text');
+    btn.disabled = on;
+    if (on) {
+      btn.innerHTML = '<div class="spinner"></div> Searching...';
+    } else {
+      btn.innerHTML = '<span id="search-btn-text">Search</span>';
+    }
+  }
+
+  function setQuery(q) {
+    document.getElementById('search-input').value = q;
+    doSearch();
+  }
+
+  // ── Render results ─────────────────────────────────────────────────
+  function renderResults(results, query) {
+    const area = document.getElementById('results-area');
+
+    if (!results.length) {
+      area.innerHTML = `
+        <div class="state-box">
+          <div class="state-icon">&#128269;</div>
+          <p>No results found for "<strong>${escHtml(query)}</strong>"</p>
+          <p class="hint">Try adding more documents to the corpus.</p>
+        </div>`;
+      return;
+    }
+
+    const rankLabels = ['#1', '#2', '#3'];
+    const rankBadgeClass = ['rank-1', 'rank-2', 'rank-3'];
+
+    const heading = document.createElement('p');
+    heading.className = 'results-heading';
+    heading.innerHTML = `Top <strong>${results.length}</strong> results for <strong>"${escHtml(query)}"</strong>`;
+
+    const grid = document.createElement('div');
+    grid.className = 'results-grid';
+
+    results.forEach((r, i) => {
+      const pct = (r.score * 100).toFixed(1);
+      const ss  = scoreStyle(r.score);
+      const cs  = catStyle(r.metadata.category);
+      const card = document.createElement('div');
+      card.className = 'result-card';
+      card.style.borderTop = `3px solid ${ss.bar}`;
+
+      // Top row: rank badge + score %
+      const topRow = document.createElement('div');
+      topRow.className = 'result-rank';
+      const rankEl = document.createElement('span');
+      rankEl.className = `rank-badge ${rankBadgeClass[i] || 'rank-3'}`;
+      rankEl.textContent = rankLabels[i] || `#${i+1}`;
+      const scoreEl = document.createElement('span');
+      scoreEl.className = 'score-pct';
+      scoreEl.style.color = ss.bar;
+      scoreEl.textContent = `${pct}%`;
+      topRow.appendChild(rankEl);
+      topRow.appendChild(scoreEl);
+
+      // Score bar
+      const barWrap = document.createElement('div');
+      barWrap.className = 'score-bar-wrap';
+      const barFill = document.createElement('div');
+      barFill.className = 'score-bar-fill';
+      barFill.style.setProperty('--target-w', `${pct}%`);
+      barFill.style.background = ss.bar;
+      barWrap.appendChild(barFill);
+
+      // Score label
+      const scoreLabel = document.createElement('span');
+      scoreLabel.className = 'score-label';
+      scoreLabel.style.color = ss.fg;
+      scoreLabel.textContent = `${ss.label} • cosine = ${r.score.toFixed(4)}`;
+
+      // Badges
+      const badgesEl = document.createElement('div');
+      badgesEl.className = 'badges';
+      if (r.metadata.category) badgesEl.appendChild(badgeEl(r.metadata.category, cs.bg, cs.fg));
+      if (r.metadata.topic)    badgesEl.appendChild(badgeEl(r.metadata.topic, '#f1f5f9', '#475569'));
+
+      // Text
+      const textEl = document.createElement('p');
+      textEl.className = 'result-text';
+      textEl.textContent = r.text;
+
+      card.appendChild(topRow);
+      card.appendChild(barWrap);
+      card.appendChild(scoreLabel);
+      card.appendChild(badgesEl);
+      card.appendChild(textEl);
+      grid.appendChild(card);
+    });
+
+    area.innerHTML = '';
+    area.appendChild(heading);
+    area.appendChild(grid);
+  }
+
+  function showResultsError(msg) {
+    document.getElementById('results-area').innerHTML = `
+      <div class="state-box">
+        <div class="state-icon">&#9888;&#65039;</div>
+        <p style="color:#dc2626">${escHtml(msg)}</p>
+      </div>`;
+  }
+
+  // ── Add document ───────────────────────────────────────────────────
+  async function doAdd() {
+    const text     = document.getElementById('add-text').value.trim();
+    const category = document.getElementById('add-category').value.trim() || 'general';
+    const topic    = document.getElementById('add-topic').value.trim();
+
+    if (!text) {
+      showAddStatus('Please enter some text.', 'error');
+      return;
+    }
+
+    setAddLoading(true);
+    try {
+      const res = await fetch('/api/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, category, topic }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Add failed');
+      }
+      document.getElementById('add-text').value     = '';
+      document.getElementById('add-category').value = '';
+      document.getElementById('add-topic').value    = '';
+      showAddStatus('Document added and embedded successfully!', 'success');
+      await loadDocuments();
+      toast('Document added to corpus');
+    } catch (e) {
+      showAddStatus(e.message, 'error');
+    } finally {
+      setAddLoading(false);
+    }
+  }
+
+  function setAddLoading(on) {
+    const btn = document.getElementById('add-btn');
+    btn.disabled = on;
+    btn.innerHTML = on
+      ? '<div class="spinner"></div> Embedding...'
+      : '<span id="add-btn-text">+ Add Document</span>';
+  }
+
+  function showAddStatus(msg, type) {
+    const el = document.getElementById('add-status');
+    el.textContent = msg;
+    el.className = `visible ${type}`;
+    setTimeout(() => { el.className = ''; }, 4000);
+  }
+
+  // ── Corpus ─────────────────────────────────────────────────────────
+  async function loadDocuments() {
+    try {
+      const res  = await fetch('/api/documents');
+      allDocs    = await res.json();
+      document.getElementById('nav-count').textContent = allDocs.length;
+      renderCorpus(allDocs);
+    } catch (e) {
+      document.getElementById('corpus-grid').innerHTML =
+        `<div class="state-box"><p style="color:#dc2626">Failed to load documents.</p></div>`;
+    }
+  }
+
+  function renderCorpus(docs) {
+    const countEl = document.getElementById('corpus-count');
+    const grid    = document.getElementById('corpus-grid');
+    countEl.textContent = `${docs.length} document${docs.length !== 1 ? 's' : ''}`;
+
+    if (!docs.length) {
+      grid.innerHTML = `
+        <div class="state-box">
+          <div class="state-icon">&#128203;</div>
+          <p>No documents yet. Add some above!</p>
+        </div>`;
+      return;
+    }
+
+    grid.innerHTML = '';
+    docs.forEach(doc => {
+      const cs   = catStyle(doc.metadata.category);
+      const card = document.createElement('div');
+      card.className = 'doc-card';
+      card.title = 'Click to search for similar documents';
+
+      const badgeEl2 = document.createElement('span');
+      badgeEl2.className = 'badge';
+      badgeEl2.textContent = doc.metadata.category || 'general';
+      badgeEl2.style.background = cs.bg;
+      badgeEl2.style.color = cs.fg;
+
+      const topicEl = document.createElement('span');
+      topicEl.className = 'doc-topic';
+      topicEl.textContent = doc.metadata.topic || '';
+
+      const textEl = document.createElement('p');
+      textEl.className = 'doc-text';
+      textEl.textContent = doc.text;
+
+      card.appendChild(badgeEl2);
+      if (doc.metadata.topic) card.appendChild(topicEl);
+      card.appendChild(textEl);
+      card.onclick = () => setQuery(doc.text);
+      grid.appendChild(card);
+    });
+  }
+
+  function filterCorpus() {
+    const q = document.getElementById('corpus-filter').value.toLowerCase();
+    const filtered = allDocs.filter(d =>
+      d.text.toLowerCase().includes(q) ||
+      (d.metadata.category || '').toLowerCase().includes(q) ||
+      (d.metadata.topic    || '').toLowerCase().includes(q)
+    );
+    renderCorpus(filtered);
+  }
+
+  // ── Utility ────────────────────────────────────────────────────────
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Keyboard shortcut: Enter triggers search ───────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('search-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') doSearch();
+    });
+    loadDocuments();
+  });
+</script>
+
+</body>
+</html>
